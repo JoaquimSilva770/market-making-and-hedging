@@ -4,9 +4,9 @@
 
 **Why did my simulated hedge lose 3,750 on a round trip?** The futures price went from 96.20 to 96.70 and straight back. I held **12 futures on the way up and 15 on the way down**. The short calls broke even, but the three extra futures cost me 3,750 cash units.
 
-**[When does a hedge start adding risk?](statistical_hedging/)** I estimated hedge ratios for three instruments using ridge regression. On 30 held-out synthetic observations the hedge reduced variance by **41.2%**. When I removed the relationship but kept the same hedge, it increased variance by **134.2%**. In the population model the hedge breaks even at **44.5%** of the original exposure.
+**[When does a hedge start adding risk?](statistical_hedging/)** I estimated hedge ratios for three instruments using ridge regression. On 30 held-out synthetic observations the hedge reduced variance by **41.2%**. When I removed the relationship but kept the same positions, they increased variance by **134.2%**. Under this model the hedge breaks even when the exposure coefficients fall to **44.5%** of their original values.
 
-The first two examples run in Python and C++17. Run `python3 examples.py` for the quotes and the hedge ledger. My [copper call spread example](copper.md) uses illustrative prices to look at a different source of hedging error.
+I also looked at [how closely a copper call spread can replicate a digital payoff](copper.md). With illustrative prices, narrowing the spread from ten cents to one cent cuts the present value of the shortfall from **&#36;27.16 to &#36;2.75** but requires ten times the exposure on each leg.
 
 ## What I'd quote
 
@@ -20,7 +20,7 @@ With *p* = 0.60 and *a* = 0.20, a customer buys 60% of the time in the high stat
 | 0 | 0.16 | 0.24 |
 | Total | 0.52 | 0.48 |
 
-I use Bayes' rule down each column. My ask is 100 × 0.36 / 0.52 = **69.23** and my bid is 100 × 0.24 / 0.48 = **50**. If I offered the contract at 60, I'd lose 9.23 in expectation **conditional on a customer buying**. Quoting 50 / 69.23 breaks even on each side before fees. I haven't included discounting or an inventory penalty.
+I use Bayes' rule down each column. My ask is 100 × 0.36 / 0.52 ≈ **69.23** and my bid is 100 × 0.24 / 0.48 = **50**. If I offered the contract at 60, I'd expect to lose about 9.23 **conditional on a customer buying**. Before rounding, both quotes break even in expectation on their respective sides. I ignore fees, discounting and inventory costs.
 
 Holding the prior at 60%, I get:
 
@@ -46,33 +46,33 @@ In this example I sell 30 calls. Each long call has an initial delta of 0.40 and
 | 96.70 → 96.20 | 0.50 | 15 | +16,875 | −18,750 | −1,875 | 0.40 |
 | **Round trip** | | | **0** | **−3,750** | **−3,750** | |
 
-I buy the extra three futures **after** the rise. They earn nothing on the way up and each loses 0.50 × 2,500 on the way down. I don't charge the futures notional as a second loss when I rebalance.
+I buy the extra three futures **after** the rise. They earn nothing on the way up and each loses 0.50 × 2,500 on the way down.
 
-For a move *h* and starting delta *d*, I approximate the change in one long call by *d h* + ½ *γ h²*. The futures offset the linear term. With *N* short calls and a point value of *m*, that leaves:
+For a move *h* and starting delta *d*, I approximate the change in one long call by *d h* + ½ *γ h²*. The futures offset the linear term. With *N* short calls and a point value of *m*, my total P&L is
 
 $$
-\mathrm{P\&L} = -\tfrac{1}{2} N m \gamma \sum_i h_i^2.
+\Pi = -\frac{1}{2} N m \gamma \sum_i h_i^2.
 $$
 
 I use this identity to check the ledger. A single rise of 0.50 loses 1,875. Two rises of 0.25 lose 937.50 because their squared moves sum to 0.125 instead of 0.25. Halving the loss here depends on the path, not just how often I hedge.
 
 The model takes a non-empty sequence of finite prices, a positive integer call count, an initial delta in [0, 1], non-negative gamma and a positive point value. I allow fractional futures and update delta without clipping it. This local approximation leaves out time decay, volatility changes, fees, slippage and financing.
 
-`hedge_steps` records each interval: [Python](models.py#L42) · [C++](models.hpp#L43) · [Python checks](tests/test_models.py#L63) · [C++ checks](tests/test_models.cpp#L65)
+`hedge_steps` records each interval: [Python](models.py#L42) · [C++](models.hpp#L43) · [Python checks](tests/test_models.py#L63) · [C++ checks](tests/test_models.cpp#L66)
 
 `delta_hedged_pnl` totals the ledger: [Python](models.py#L76) · [C++](models.hpp#L80) · [Squared-move check](tests/test_models.py#L94)
 
 ## Run locally
 
-Run these commands from the repository root with Python 3.10 or later. The quotes, hedge ledger and copper example use only the standard library. The tests also need a C++17 compiler named `c++`. The [statistical hedge study](statistical_hedging/#run-the-study) has its own optional Python dependencies.
+From the repository root, use Python 3.10 or later. The quotes, hedge ledger and copper example use only the standard library. The tests compile the C++17 examples with `c++` and skip the [statistical hedge study](statistical_hedging/README.md#run-the-study) if its optional dependencies are missing.
 
 ```sh
 python3 examples.py
 python3 copper.py
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -v
 ```
 
-The [comparison test](tests/test_models.py#L115) builds the C++ driver in a temporary directory. It compares 13 sets of quotes and 11 hedge cases before rounding. To run the C++ checks on their own:
+The [comparison test](tests/test_models.py#L118) builds the C++ driver in a temporary directory. It compares 13 sets of quotes and 11 hedge cases before rounding. To run the C++ checks on their own:
 
 ```sh
 c++ -std=c++17 -Wall -Wextra -Wpedantic tests/test_models.cpp -o test_models

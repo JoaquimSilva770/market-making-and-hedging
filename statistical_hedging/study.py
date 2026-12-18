@@ -43,6 +43,8 @@ class Results:
 
 
 def compare_models(x: np.ndarray, y: np.ndarray) -> Results:
+    if x.shape != (150, 3) or y.shape != (150,):
+        raise ValueError("The 90/30/30 split requires X shaped (150, 3) and y shaped (150,)")
     x_train, x_val, x_test = x[:90], x[90:120], x[120:]
     y_train, y_val, y_test = y[:90], y[90:120], y[120:]
     validation_mse = {}
@@ -76,6 +78,10 @@ def compare_models(x: np.ndarray, y: np.ndarray) -> Results:
 def sample_variances(
     x_test: np.ndarray, y_test: np.ndarray, h: np.ndarray, s: float
 ) -> tuple[float, float]:
+    if x_test.ndim != 2 or x_test.shape[1] != 3 or h.shape != (3,):
+        raise ValueError("Expected three instruments and a vector of three hedge ratios")
+    if y_test.shape != (len(x_test),) or len(x_test) < 2:
+        raise ValueError("Expected a target vector matching at least two rows of instrument moves")
     # Remove part of the original exposure without drawing new shocks.
     exposure = y_test - (1 - s) * (x_test @ BETA)
     residual = exposure - x_test @ h
@@ -83,6 +89,8 @@ def sample_variances(
 
 
 def population_variances(h: np.ndarray, s: float) -> tuple[float, float]:
+    if h.shape != (3,):
+        raise ValueError("Expected a vector of three hedge ratios")
     exposure = s * BETA
     residual = exposure - h
     unhedged = NOISE_SD**2 + exposure @ SIGMA @ exposure
@@ -91,6 +99,8 @@ def population_variances(h: np.ndarray, s: float) -> tuple[float, float]:
 
 
 def break_even(h: np.ndarray) -> float:
+    if h.shape != (3,):
+        raise ValueError("Expected a vector of three hedge ratios")
     covariance = h @ SIGMA @ BETA
     if covariance <= 0:
         raise ValueError("A positive break-even requires positive hedge covariance")

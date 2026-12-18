@@ -22,7 +22,7 @@ def fair_quotes(p_high: float, informed_share: float) -> tuple[float, float]:
     if not buy or not sell:
         raise ValueError("A two-sided quote requires both order directions to be possible")
 
-    return 100 * high_sell / sell, 100 * high_buy / buy
+    return 100 * (high_sell / sell), 100 * (high_buy / buy)
 
 
 class HedgeStep(NamedTuple):
@@ -49,7 +49,7 @@ def hedge_steps(
     """Mark each interval using the futures held at its start."""
     if len(prices) == 0 or not all(isfinite(price) for price in prices):
         raise ValueError("Supply at least one price, with all prices finite")
-    if not isinstance(n_short_calls, int) or n_short_calls <= 0:
+    if type(n_short_calls) is not int or n_short_calls <= 0:
         raise ValueError("The number of short calls must be a positive integer")
     if not 0 <= initial_delta <= 1:
         raise ValueError("Initial call delta must be in [0, 1]")

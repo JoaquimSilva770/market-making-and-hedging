@@ -1,17 +1,22 @@
 import unittest
 
-import numpy as np
-from numpy.testing import assert_allclose
+try:
+    import numpy as np
+    from numpy.testing import assert_allclose
 
-from statistical_hedging.study import (
-    ALPHAS,
-    SIGMA,
-    break_even,
-    compare_models,
-    generate_data,
-    population_variances,
-    sample_variances,
-)
+    from statistical_hedging.study import (
+        ALPHAS,
+        SIGMA,
+        break_even,
+        compare_models,
+        generate_data,
+        population_variances,
+        sample_variances,
+    )
+except ModuleNotFoundError as exc:
+    if exc.name not in {"numpy", "sklearn"}:
+        raise
+    raise unittest.SkipTest("Install statistical_hedging/requirements.txt for ridge tests") from exc
 
 
 class StudyTests(unittest.TestCase):
@@ -85,6 +90,21 @@ class StudyTests(unittest.TestCase):
             cov = np.cov(np.column_stack((exposure, x)), rowvar=False)
             positions = np.r_[1, -h]
             self.assertAlmostEqual(after, positions @ cov @ positions)
+
+    def test_column_vectors_cannot_broadcast_across_observations(self):
+        x, y, h = self.x, self.y, self.result.ratios
+        with self.assertRaises(ValueError):
+            compare_models(x, y[:, None])
+        with self.assertRaises(ValueError):
+            sample_variances(x, y[:, None], h, 1)
+        with self.assertRaises(ValueError):
+            sample_variances(x, y, h[:, None], 1)
+        with self.assertRaises(ValueError):
+            sample_variances(x[:1], y[:1], h, 1)
+        with self.assertRaises(ValueError):
+            population_variances(h[:, None], 1)
+        with self.assertRaises(ValueError):
+            break_even(h[:, None])
 
     def test_population_from_independent_shocks(self):
         # Rows give the instruments' loadings on three independent unit shocks.

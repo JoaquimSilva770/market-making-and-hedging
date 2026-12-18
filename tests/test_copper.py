@@ -41,6 +41,24 @@ class CopperTests(unittest.TestCase):
             self.assertAlmostEqual(result.partial_probability, probability, delta=1e-8)
             self.assertTrue(0 < result.spread_pv < result.digital_pv < 1000)
 
+    def test_narrow_spread_converges_from_below(self):
+        scale = 0.25 * math.sqrt(0.5)
+        density = math.exp(-scale**2 / 8) / (4 * scale * math.sqrt(2 * math.pi))
+        previous = math.inf
+        for width in (1e-3, 1e-5, 1e-8, 1e-10, 1e-12):
+            values = black76(4, 4, width, 1000, 0.5, 0.25, 0.04)
+            self.assertLess(values.gap_pv, previous)
+            self.assertGreaterEqual(values.gap_pv, 0)
+            self.assertAlmostEqual(values.partial_probability / width, density, delta=0.0002)
+            expected_gap = 1000 * math.exp(-0.02) * width * density / 2
+            self.assertAlmostEqual(values.gap_pv, expected_gap, delta=expected_gap * 0.001)
+            previous = values.gap_pv
+
+    def test_narrow_spread_far_above_strike(self):
+        values = black76(24, 4, 1e-8, 1000, 1, 0.25, 0.02)
+        self.assertGreaterEqual(values.gap_pv, 0)
+        self.assertGreater(values.partial_probability, 0)
+
     def test_invalid_terms(self):
         for index in range(7):
             for bad in (math.nan, math.inf, -math.inf, 0, -0.1):

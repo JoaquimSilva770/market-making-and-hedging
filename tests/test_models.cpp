@@ -53,6 +53,7 @@ void check_quotes(bool print_cases) {
             std::cout << "quote " << c.p << ' ' << c.a << ' ' << bid << ' ' << ask << '\n';
         }
     }
+    require(fair_quotes(1, 0.3) == std::make_pair(100., 100.), "Spread on certain payoff");
     rejects([] { fair_quotes(0, 1); });
     rejects([] { fair_quotes(1, 1); });
     for (double bad : {-0.01, 1.01, std::numeric_limits<double>::quiet_NaN(),

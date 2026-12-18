@@ -3,3 +3,5 @@ __pycache__/
 /test_models
 *.dSYM/
 .DS_Store
+.venv/
+.pytest_cache/

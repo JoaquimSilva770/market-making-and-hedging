@@ -1,12 +1,12 @@
 # When does a hedge start adding risk?
 
-I started with a regression question: would shrinking the coefficients improve predictions when two of the three inputs moved together? On this synthetic sample, ridge and ordinary least squares gave almost identical test errors.
+Would shrinking the coefficients improve predictions when two of the three inputs moved together? On this synthetic sample, ridge and ordinary least squares gave almost identical test errors.
 
-I extended the experiment by treating the fitted slopes as hedge ratios. I kept the hedge fixed and changed how much of the exposure the three instruments could explain. **The hedge started adding risk well before the relationship disappeared.**
+I extended the regression exercise by treating the fitted slopes as hedge ratios. I kept the positions fixed and gradually weakened the exposure's sensitivity to all three instruments. **Once the true slopes fell below 44.5% of their original values, the hedge increased variance.**
 
 ![Population variance with and without a fixed hedge. Below 44.5% of the original exposure the fixed hedge has higher variance.](variance.png)
 
-The chart uses the known population covariance. The next table uses just the 30 held-out observations. I compare the hedge with doing nothing **within each row**.
+The chart uses the known population covariance. For comparison, I ran the two endpoint scenarios on the same 30 held-out observations. Each percentage compares the hedged variance with the unhedged variance in that row.
 
 | Exposure on the same 30 draws | Unhedged variance | Hedged variance | Change |
 |---|---:|---:|---:|
@@ -27,7 +27,7 @@ $$
 Y=6+1.8X_1-0.05X_2+0.08X_3+1.5Z_4.
 $$
 
-I fitted the models on the first 90 observations, chose the ridge penalty on the next 30, and evaluated the chosen fit on the final 30. I estimated each feature's mean and standard deviation on the training set and kept them fixed. I didn't refit on the validation rows.
+I fitted the models on the first 90 observations, chose the ridge penalty by minimising mean squared error (MSE) on the next 30, then evaluated the original fit on the final 30. For ridge I standardised each feature using only the training mean and standard deviation. I fitted ordinary least squares directly on the original inputs. Both regressions include an intercept.
 
 | Ridge penalty | Validation MSE | Three-fold MSE on training data |
 |---:|---:|---:|
@@ -36,7 +36,7 @@ I fitted the models on the first 90 observations, chose the ridge penalty on the
 | 5 | 1.603827 | 1.990355 |
 | 50 | 1.784305 | 2.513299 |
 
-The two smallest penalties are close. I used **0.05** for the hedge. The three-fold check chose **0.5** independently, fitting the scaler on each fold's 60 training rows. Ordinary folds work here because the draws are independent. For a market forecast I'd train only on observations available before each prediction.
+The two smallest penalties differed by just 0.00031 in validation MSE. I kept **0.05** for the hedge. A separate three-fold check on the first 90 observations favoured **0.5**. Each fold used its own 60 training rows to estimate the scaling. Ordinary folds work here because the draws are independent. For a market forecast I'd train only on observations available before each prediction.
 
 | Predictor | Test mean squared error |
 |---|---:|
@@ -51,10 +51,12 @@ Most of the gain came from using the instruments at all. The second feature shar
 I now interpret each input as a hypothetical instrument move and $Y$ as the change in the value of an exposure. Dividing each standardised ridge coefficient by the corresponding training standard deviation gives the slopes in the original units:
 
 $$
-h=(1.572334,\;-0.036805,\;0.061324)^\top.
+h=(1.572334,-0.036805,0.061324)^\top.
 $$
 
-To offset the exposure I take positions $-h$: short the first and third instruments, long the second. The [hedged change](study.py#L76) is $Y-h^\top X$. I don't trade the regression intercept. The table reports sample variances with denominator 29, whereas prediction MSE averages squared errors around zero and includes the fitted intercept in each prediction.
+I take positions $-h$: short the first and third instruments, long the second. The [hedged change](study.py#L78) is $Y-h^\top X$. The intercept belongs in the prediction, but it isn't a position I can trade.
+
+Why is the original hedged variance **1.8971** when ridge MSE is **1.8359**? Sample variance subtracts the sample mean and divides by 29. MSE uses the fitted intercept, squares the prediction errors and divides by 30. Subtracting a constant doesn't change variance.
 
 ## How much can the relationship weaken?
 
@@ -69,7 +71,7 @@ $$
 \end{pmatrix}.
 $$
 
-For a fresh draw, the [population variances](study.py#L85) before and after hedging are
+The noise contributes a variance of $1.5^2=2.25$ in both cases. For a fresh draw, the [population variances](study.py#L91) before and after hedging are
 
 $$
 V_0(s)=2.25+s^2\beta^\top\Sigma\beta,\qquad
@@ -79,21 +81,21 @@ $$
 Subtracting cancels both the noise variance and the quadratic term. The hedge's own variance stays fixed, while its covariance benefit falls in proportion to $s$:
 
 $$
-V_h(s)-V_0(s)=h^\top\Sigma h-2s\,h^\top\Sigma\beta.
+V_h(s)-V_0(s)=h^\top\Sigma h-2s(h^\top\Sigma\beta).
 $$
 
-Setting that difference to zero gives the [break-even point](study.py#L93):
+Setting that difference to zero gives the [break-even point](study.py#L101):
 
 $$
 s^*=\frac{h^\top\Sigma h}{2h^\top\Sigma\beta}
-=\frac{1.711067}{2(1.922290)}\approx 0.4451.
+\approx\frac{1.711067}{2(1.922290)}\approx 0.4451.
 $$
 
-Below **44.5%** of the original exposure the fixed hedge increases population variance. That's a threshold for these fitted positions under proportional weakening, not a correlation cutoff. If the instrument covariance changed too, I'd have to recalculate it.
+This threshold applies to the **exposure coefficients**, not to correlation. For example, at half the original slopes the hedge still reduces population variance, from 2.79 to 2.58. At a quarter it raises variance from 2.39 to 3.14. A different covariance matrix could move the threshold.
 
 ## Run the study
 
-From the repository root, in a Python environment with the optional dependencies:
+From the repository root, in a Python virtual environment:
 
 ```sh
 python3 -m pip install -r statistical_hedging/requirements.txt

@@ -101,7 +101,10 @@ class ModelTests(unittest.TestCase):
     def test_invalid_hedges(self):
         with self.assertRaises(ValueError):
             hedge_steps([], 1, 0.4, 0.2, 1)
-        for params in [(0, 0.4, 0.2, 1), (2, 1.2, 0.2, 1), (2, 0.4, -0.2, 1), (2, 0.4, 0.2, 0)]:
+        for count in (True, 1.5, 0, -1):
+            with self.assertRaises(ValueError):
+                hedge_steps([100], count, 0.4, 0.2, 1)
+        for params in [(2, 1.2, 0.2, 1), (2, 0.4, -0.2, 1), (2, 0.4, 0.2, 0)]:
             with self.assertRaises(ValueError):
                 hedge_steps([100], *params)
         for bad in (math.inf, -math.inf, math.nan):
@@ -148,3 +151,7 @@ class ModelTests(unittest.TestCase):
                     self.close(delta_hedged_pnl(path, int(args[0]), delta, gamma, multiplier), pnl)
                     hedges += 1
         self.assertEqual((quotes, hedges), (13, 11))
+
+    def test_certain_payoff_has_no_spread(self):
+        for share in (0.3, 0.9, 0.99999):
+            self.assertEqual(fair_quotes(1, share), (100, 100))

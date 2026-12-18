@@ -25,7 +25,7 @@ inline std::pair<double, double> fair_quotes(double p_high, double informed_shar
     if (buy == 0 || sell == 0) {
         throw std::domain_error("A two-sided quote requires both order directions to be possible");
     }
-    return {100 * high_sell / sell, 100 * high_buy / buy};
+    return {100 * (high_sell / sell), 100 * (high_buy / buy)};
 }
 
 struct HedgeStep {

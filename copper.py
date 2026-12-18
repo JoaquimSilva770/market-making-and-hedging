@@ -1,10 +1,10 @@
 """Black-76 illustration with synthetic copper prices in dollars per pound."""
 
-from math import exp, isfinite, log, sqrt
-from statistics import NormalDist
+from math import erfc, exp, isfinite, log, log1p, pi, sqrt
 from typing import NamedTuple
 
-cdf = NormalDist().cdf
+SQRT_TWO = sqrt(2)
+SQRT_TWO_PI = sqrt(2 * pi)
 
 
 class Values(NamedTuple):
@@ -33,7 +33,7 @@ def payoffs(terminal: float, strike: float, width: float, cash: float) -> tuple[
         return 0.0, 0.0
     if terminal >= strike + width:
         return cash, cash
-    return cash, cash * (terminal - strike) / width
+    return cash, cash * ((terminal - strike) / width)
 
 
 def black76(
@@ -54,20 +54,39 @@ def black76(
 
     v = volatility * sqrt(years)
     discount = exp(-rate * years)
+    d2 = log(futures / strike) / v - v / 2
+    relative_width = width / strike
+    interval = log1p(relative_width) / v
+    upper_d2 = d2 - interval
+    lower_tail, upper_tail = cdf(d2), cdf(upper_d2)
 
-    def call_and_tail(k: float) -> tuple[float, float]:
-        d2 = log(futures / k) / v - v / 2
-        tail = cdf(d2)
-        call = discount * (futures * cdf(d2 + v) - k * tail)
-        return call, tail
+    if relative_width < 1e-3 and interval < 1e-3:
+        # A call spread is an average of digitals over its strikes. Simpson's
+        # rule avoids subtracting nearly equal call prices for tiny widths.
+        mid_d2 = d2 - log1p(relative_width / 2) / v
+        spread = lower_tail - (4 * (lower_tail - cdf(mid_d2)) + (lower_tail - upper_tail)) / 6
+        mid = d2 - interval / 2
+        partial = interval * (
+            exp(-d2**2 / 2) + 4 * exp(-mid**2 / 2) + exp(-upper_d2**2 / 2)
+        ) / (6 * SQRT_TWO_PI)
+    else:
+        # Full payout above the upper strike, linear payout between strikes.
+        partial = probability_between(upper_d2, d2)
+        first_moment = futures * probability_between(upper_d2 + v, d2 + v)
+        spread = upper_tail + (first_moment - strike * partial) / width
 
-    lower_call, lower_tail = call_and_tail(strike)
-    upper_call, upper_tail = call_and_tail(strike + width)
-    return Values(
-        discount * cash * lower_tail,
-        (cash / width) * (lower_call - upper_call),
-        lower_tail - upper_tail,
-    )
+    return Values(discount * cash * lower_tail, discount * cash * spread, partial)
+
+
+def cdf(z: float) -> float:
+    return 0.5 * erfc(-z / SQRT_TWO)
+
+
+def probability_between(low: float, high: float) -> float:
+    # In the right tail both CDFs can round to one.
+    if low > 0:
+        return cdf(-low) - cdf(-high)
+    return cdf(high) - cdf(low)
 
 
 if __name__ == "__main__":
