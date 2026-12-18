@@ -4,7 +4,9 @@
 
 **Why did my simulated hedge lose 3,750 on a round trip?** The futures price went from 96.20 to 96.70 and straight back. I held **12 futures on the way up and 15 on the way down**. The short calls broke even, but the three extra futures cost me 3,750 cash units.
 
-I wrote both calculations in Python and C++17. Run `python3 examples.py` for the quotes and the hedge ledger. My [copper call spread example](copper.md) uses illustrative prices to look at a different source of hedging error.
+**[When does a hedge start adding risk?](statistical_hedging/)** I estimated hedge ratios for three instruments using ridge regression. On 30 held-out synthetic observations the hedge reduced variance by **41.2%**. When I removed the relationship but kept the same hedge, it increased variance by **134.2%**. In the population model the hedge breaks even at **44.5%** of the original exposure.
+
+The first two examples run in Python and C++17. Run `python3 examples.py` for the quotes and the hedge ledger. My [copper call spread example](copper.md) uses illustrative prices to look at a different source of hedging error.
 
 ## What I'd quote
 
@@ -62,7 +64,7 @@ The model takes a non-empty sequence of finite prices, a positive integer call c
 
 ## Run locally
 
-Run these commands from the repository root with Python 3.10 or later. The examples use only the standard library. The tests also need a C++17 compiler named `c++`.
+Run these commands from the repository root with Python 3.10 or later. The quotes, hedge ledger and copper example use only the standard library. The tests also need a C++17 compiler named `c++`. The [statistical hedge study](statistical_hedging/#run-the-study) has its own optional Python dependencies.
 
 ```sh
 python3 examples.py
